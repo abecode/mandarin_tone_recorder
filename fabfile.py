@@ -277,9 +277,9 @@ def verify_data(c):
     status("verify-data", "Complete")
 
 
-def report_options(hours: int, max_lines: int) -> None:
-    if not 1 <= hours <= 168:
-        raise ValueError("--hours must be between 1 and 168.")
+def report_options(days: int, max_lines: int) -> None:
+    if not 1 <= days <= 365:
+        raise ValueError("--days must be between 1 and 365.")
     if not 1 <= max_lines <= 100:
         raise ValueError("--max-lines must be between 1 and 100.")
 
@@ -311,9 +311,9 @@ def server_status(c):
 
 
 @task
-def app_report(c, hours=24, max_lines=20, show_ips=False):
+def app_report(c, days=1, max_lines=20, show_ips=False):
     """Show read-only application counts, bounded logs and traffic signals."""
-    report_options(hours, max_lines)
+    report_options(days, max_lines)
     for module in ("app_report.py", "traffic_report.py"):
         remote_file = f"{APP_DIR}/ops/{module}"
         if not c.run(f"test -f {q(remote_file)}", warn=True, hide=True).ok:
@@ -324,19 +324,19 @@ def app_report(c, hours=24, max_lines=20, show_ips=False):
     status("app-report", "Database counts")
     script = (
         f"set -a; . {q(ENV_FILE)}; set +a; "
-        f"cd {q(APP_DIR)}; exec .venv/bin/python -m ops.app_report --hours {hours}"
+        f"cd {q(APP_DIR)}; exec .venv/bin/python -m ops.app_report --days {days}"
     )
     c.sudo(f"sh -c {q(script)}", user=SERVICE)
     status("app-report", "Gunicorn and Django warnings/errors")
     c.sudo(
-        f"journalctl -u {SERVICE} --since {q(f'{hours} hours ago')} "
+        f"journalctl -u {SERVICE} --since {q(f'{days} days ago')} "
         f"-p warning --no-pager -n {max_lines} -o short-iso",
         warn=True,
     )
     status("app-report", "Nginx traffic signals and errors")
     traffic_script = (
         f"cd {q(APP_DIR)} && exec {q(APP_DIR + '/.venv/bin/python')} "
-        f"-m ops.traffic_report --hours {hours} --max-lines {max_lines}"
+        f"-m ops.traffic_report --days {days} --max-lines {max_lines}"
         + (" --show-ips" if show_ips else "")
     )
     c.sudo(f"sh -c {q(traffic_script)}")

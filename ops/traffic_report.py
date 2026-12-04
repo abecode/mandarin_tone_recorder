@@ -79,11 +79,11 @@ def summarize_access(lines, *, since: datetime, host: str):
     return totals, findings
 
 
-def print_report(*, hours: int, max_lines: int, show_ips: bool, access_log: Path, error_log: Path, host: str) -> None:
-    since = datetime.now(timezone.utc) - timedelta(hours=hours)
+def print_report(*, days: int, max_lines: int, show_ips: bool, access_log: Path, error_log: Path, host: str) -> None:
+    since = datetime.now(timezone.utc) - timedelta(days=days)
     access, access_limited = recent_lines(access_log)
     totals, findings = summarize_access(access, since=since, host=host)
-    print(f"Nginx traffic for {host}, last {hours}h (current log only):")
+    print(f"Nginx traffic for {host}, last {days} days (current log only):")
     print(f"  Requests: {totals['requests']} (2xx {totals['2xx']}, 3xx {totals['3xx']}, 4xx {totals['4xx']}, 5xx {totals['5xx']})")
     print(f"  Sources worth reviewing: {len(findings)}")
     for index, (ip, requests, reasons) in enumerate(findings[:max_lines], 1):
@@ -107,7 +107,7 @@ def print_report(*, hours: int, max_lines: int, show_ips: bool, access_log: Path
             message = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "[address]", message)
             message = re.sub(r"\?[^\s\"']+", "?[redacted]", message)
             recent_errors.append(message)
-    print(f"Nginx errors (shared log; last {hours}h): {len(recent_errors)}")
+    print(f"Nginx errors (shared log; last {days} days): {len(recent_errors)}")
     for line in recent_errors[-max_lines:]:
         print(f"  {line}")
     if error_limited:
@@ -116,7 +116,7 @@ def print_report(*, hours: int, max_lines: int, show_ips: bool, access_log: Path
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--hours", type=int, required=True)
+    parser.add_argument("--days", type=int, required=True)
     parser.add_argument("--max-lines", type=int, required=True)
     parser.add_argument("--show-ips", action="store_true")
     parser.add_argument("--host", default="mantonesarehard.com")

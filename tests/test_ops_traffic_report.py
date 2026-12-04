@@ -55,7 +55,7 @@ class TrafficReportTests(TestCase):
             output = StringIO()
             with patch("sys.stdout", output):
                 print_report(
-                    hours=24, max_lines=5, show_ips=False, access_log=access,
+                    days=1, max_lines=5, show_ips=False, access_log=access,
                     error_log=error, host="mantonesarehard.com",
                 )
             self.assertNotIn("1.2.3.4", output.getvalue())

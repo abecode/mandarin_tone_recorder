@@ -177,12 +177,16 @@ main config is kept on the server under `/etc/nginx/nginx.conf.*.bak`.
 For read-only production checks, run `.venv/bin/fab -H HOST server-status` for
 service state, disk/inode usage, memory, and the newest database backup. Run
 `.venv/bin/fab -H HOST app-report` for database counts, recent Gunicorn/Django
-warnings, Nginx errors, and traffic signals. `app-report --hours 48 --max-lines
-30` changes the default 24-hour window and 20-line limit; `--show-ips` explicitly
+warnings, Nginx errors, and traffic signals. `app-report --days 7 --max-lines
+30` changes the default 1-day window and 20-line limit. `--days` accepts 1 to
+365 days (approximately 12 months); `--show-ips` explicitly
 includes source IP addresses in anomaly results. The traffic report reads the
 current shared access log, filters new-format lines by host, and scans at most
-its last 100,000 lines. Old-format lines and rotated logs are excluded. Nginx
-errors come from the shared log, so they may include errors from the old site.
+its last 100,000 lines. Old-format lines and rotated logs are excluded, so a
+long window does not guarantee complete traffic history. Journal output is
+likewise limited by server retention. Database counts cover the requested
+window. Nginx errors come from the shared log, so they may include errors from
+the old site.
 Signals are heuristics for review, not grounds to discard a participant's data.
 `app-report` runs `ops.app_report` and `ops.traffic_report` from the server
 checkout. Commit and push those helpers, then deploy the commit before using

@@ -1,23 +1,33 @@
 {% extends "base.html" %}
 
-{% block title %}{{ heading }}{% endblock %}
+{% block title %}{{ heading }} | Mandarin Tone Recorder{% endblock %}
+
+{% block body_class %}is-task{% endblock %}
 
 {% block content %}
-  <section class="study-flow">
-    <p class="step-label">{{ step }}</p>
-    <h1>{{ heading }}</h1>
+  <div class="container">
+    <section class="flow" aria-labelledby="question-title">
+      {% if "2 of 4" in step %}
+        {% include "partials/stepper.html" with current=2 label=step %}
+      {% elif "3 of 4" in step %}
+        {% include "partials/stepper.html" with current=3 label=step %}
+      {% elif "4 of 4" in step %}
+        {% include "partials/stepper.html" with current=4 label=step %}
+      {% else %}
+        {% include "partials/stepper.html" with label=step %}
+      {% endif %}
+      <h1 id="question-title">{{ heading }}</h1>
 
-    <form method="post" class="study-form">
-      {% csrf_token %}
-      {{ form.non_field_errors }}
-      {% for field in form %}
-        <fieldset>
-          <legend>{{ field.label }}</legend>
-          {{ field.errors }}
-          <div class="choice-list">{{ field }}</div>
-        </fieldset>
-      {% endfor %}
-      <button type="submit">Next</button>
-    </form>
-  </section>
+      <form method="post" class="form" novalidate>
+        {% csrf_token %}
+        {% include "partials/form_fields.html" %}
+        <div class="button-row">
+          <button class="btn btn--primary btn--lg" type="submit">
+            Continue
+            {% include "partials/icon.html" with name="arrow-right" %}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
 {% endblock %}

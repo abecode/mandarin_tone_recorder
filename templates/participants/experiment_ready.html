@@ -1,54 +1,61 @@
 {% extends "base.html" %}
 
-{% block title %}Experiment ready{% endblock %}
+{% block title %}Ready to record | Mandarin Tone Recorder{% endblock %}
+
+{% block body_class %}is-task{% endblock %}
 
 {% block content %}
-  <section class="study-flow">
-    <p class="step-label">Setup complete</p>
-    <h1>{{ enrollment.experiment.name }}</h1>
-    <p>
-      Based on your answers, this is the experiment you will complete. When you
-      begin, your browser will ask for microphone access.
-    </p>
-    <dl class="study-summary">
-      <div>
-        <dt>Expected time</dt>
-        <dd>{{ enrollment.experiment.target_duration_minutes }} minutes</dd>
+  <div class="container">
+    <section class="flow" aria-labelledby="ready-title">
+      {% include "partials/stepper.html" with current=4 label="Setup complete" %}
+      <h1 id="ready-title">{{ enrollment.experiment.name }}</h1>
+      <p class="flow-lede">
+        Based on your answers, this is the session you will record. It takes
+        about {{ enrollment.experiment.target_duration_minutes }} minutes and you can stop at any time.
+      </p>
+
+      <div class="stack">
+        <h2>What to expect</h2>
+        <ul class="expect-list">
+          <li>
+            <span class="expect-icon">{% include "partials/icon.html" with name="mic" %}</span>
+            <span><strong>Find a quiet place.</strong> Background noise makes recordings harder to use.</span>
+          </li>
+          <li>
+            <span class="expect-icon">{% include "partials/icon.html" with name="eye" %}</span>
+            <span><strong>One syllable per screen.</strong> Recording starts as soon as a syllable appears. Read it aloud once.</span>
+          </li>
+          <li>
+            <span class="expect-icon">{% include "partials/icon.html" with name="arrow-right" %}</span>
+            <span><strong>Press Next when you have said it.</strong> Each syllable has a short time limit; if you run out, you simply try again.</span>
+          </li>
+          <li>
+            <span class="expect-icon">{% include "partials/icon.html" with name="redo" %}</span>
+            <span><strong>Misspoke?</strong> Press Redo to discard that attempt and say the syllable again.</span>
+          </li>
+        </ul>
       </div>
-      <div>
-        <dt>Status</dt>
-        <dd>{{ enrollment.get_status_display }}</dd>
-      </div>
-      <div>
-        <dt>Native language(s)</dt>
-        <dd>
-          {% for language in native_languages %}
-            {{ language.display_name }}{% if not forloop.last %}, {% endif %}
-          {% empty %}
-            Not recorded
-          {% endfor %}
-        </dd>
-      </div>
-    </dl>
-    {% if enrollment.status == "ready" or enrollment.status == "in_progress" or enrollment.status == "aborted" %}
-      <form
-        method="post"
-        action="{% url 'recordings:start' enrollment_id=enrollment.id %}"
-        class="start-experiment-form"
-      >
-        {% csrf_token %}
-        <button type="submit">
-          {% if enrollment.status == "in_progress" %}
-            Resume experiment
-          {% elif enrollment.status == "aborted" %}
-            Restart experiment
-          {% else %}
-            Begin experiment
-          {% endif %}
-        </button>
-      </form>
-    {% else %}
-      <p>This enrollment is {{ enrollment.get_status_display|lower }}.</p>
-    {% endif %}
-  </section>
+
+      {% if enrollment.status == "ready" or enrollment.status == "in_progress" or enrollment.status == "aborted" %}
+        <form method="post" action="{% url 'recordings:start' enrollment_id=enrollment.id %}" class="button-row">
+          {% csrf_token %}
+          <button class="btn btn--primary btn--lg" type="submit">
+            {% if enrollment.status == "in_progress" %}
+              Resume session
+            {% elif enrollment.status == "aborted" %}
+              Start a new session
+            {% else %}
+              Set up microphone
+            {% endif %}
+            {% include "partials/icon.html" with name="arrow-right" %}
+          </button>
+        </form>
+      {% else %}
+        <div class="notice notice--ok">
+          {% include "partials/icon.html" with name="check" %}
+          <span>You have already completed this session. Thank you for taking part.</span>
+        </div>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

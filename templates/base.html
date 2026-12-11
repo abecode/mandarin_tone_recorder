@@ -1,31 +1,64 @@
-{% load static %}
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Mandarin Tone Recorder{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <meta name="description" content="{% block description %}Read Mandarin syllables aloud for a pronunciation research study, or practice reading Chinese sentences with tone-colored pinyin hints.{% endblock %}">
+  <meta name="theme-color" content="#f6f7f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#14181e" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 40'%3E%3Cg fill='none' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M6 6H42' stroke='%23c8352b'/%3E%3Cpath d='M6 20C20 19 32 14 42 6' stroke='%23a65b00'/%3E%3Cpath d='M6 23C16 28 28 33 42 34' stroke='%2316784a'/%3E%3Cpath d='M6 6C18 10 32 22 42 34' stroke='%232453c7'/%3E%3C/g%3E%3C/svg%3E">
+  <script src="{% static 'js/prefs.js' %}?v=ui4"></script>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=ui4">
+  <script src="{% static 'js/ui.js' %}?v=ui5" defer></script>
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main">Skip to content</a>
+
   <header class="site-header">
-    <a class="brand" href="{% url 'home' %}">Mandarin Tone Recorder</a>
-    <nav aria-label="Account">
-      {% if user.is_authenticated %}
-        <span>{{ user.username }}</span>
-        <form method="post" action="{% url 'accounts:logout' %}">
-          {% csrf_token %}
-          <button type="submit">Log out</button>
-        </form>
-      {% else %}
-        <a href="{% url 'accounts:login' %}">Log in</a>
-        <a href="{% url 'accounts:signup' %}">Sign up</a>
-      {% endif %}
-    </nav>
+    <div class="container site-header-inner">
+      {% block brand %}
+        <a class="brand" href="{% url 'home' %}" aria-label="Mandarin Tone Recorder, home">
+          {% include "partials/brand_mark.html" %}
+          <span class="brand-name">Mandarin Tone Recorder</span>
+        </a>
+      {% endblock %}
+      {% block header_nav %}
+        <nav class="site-nav" aria-label="Main">
+          {% if request.resolver_match.url_name != "home" %}
+            <a class="nav-link" href="{% url 'practice:landing' %}"{% if request.resolver_match.namespace == "practice" %} aria-current="page"{% endif %}>Practice</a>
+          {% endif %}
+          {% if user.is_authenticated %}
+            <a class="nav-link nav-account" href="{% url 'accounts:account' %}" aria-label="Account and settings, signed in as {{ user.username }}" title="Account and settings"{% if request.resolver_match.view_name == "accounts:account" %} aria-current="page"{% endif %}>
+              {% include "partials/icon.html" with name="user" %}
+              <span class="nav-account-name">{{ user.username }}</span>
+            </a>
+            <form class="nav-form" method="post" action="{% url 'accounts:logout' %}">
+              {% csrf_token %}
+              <button class="btn btn--sm btn--ghost" type="submit">Log out</button>
+            </form>
+          {% else %}
+            <a class="nav-link" href="{% url 'accounts:login' %}">Log in</a>
+            <a class="btn btn--sm btn--primary" href="{% url 'accounts:signup' %}">Sign up</a>
+          {% endif %}
+        </nav>
+      {% endblock %}
+    </div>
   </header>
 
-  <main class="page">
+  <main class="page" id="main" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
+
+  {% block footer %}
+    <footer class="site-footer">
+      <div class="container">
+        <span>Mandarin Tone Recorder</span>
+        <span>Speech is processed only by self-hosted tools.</span>
+      </div>
+    </footer>
+  {% endblock %}
+  {% block scripts %}{% endblock %}
 </body>
 </html>

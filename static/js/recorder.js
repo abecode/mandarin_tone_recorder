@@ -1,27 +1,51 @@
 "use strict";
 
-const root = document.querySelector("[data-recorder]");
-const configElement = document.getElementById("recorder-config");
+/*
+ * Study recorder.
+ *
+ * Network contract (unchanged from the original recorder):
+ *   POST attempts/accepted/  multipart: audio, stimulus_id, duration_seconds,
+ *                            started_at_ms, ended_at_ms, mime_type
+ *   POST attempts/retry/     JSON: stimulus_id, status, duration_seconds
+ *   POST continue/ finish/ abort/
+ *
+ * UI additions are client-only: tone contour, microphone level meter,
+ * visible time limit, keyboard shortcuts, stop confirmation, error recovery.
+ * Nothing here changes what is recorded or uploaded.
+ */
+(function () {
+  const root = document.querySelector("[data-recorder]");
+  const configElement = document.getElementById("recorder-config");
+  if (!root || !configElement) return;
 
-if (root && configElement) {
+  const MTR = window.MTR || {};
   const config = JSON.parse(configElement.textContent);
+
   const screens = Object.fromEntries(
-    [...root.querySelectorAll("[data-screen]")].map((element) => [
-      element.dataset.screen,
-      element,
-    ]),
+    [...root.querySelectorAll("[data-screen]")].map((element) => [element.dataset.screen, element]),
   );
+  const $ = (selector) => root.querySelector(selector);
   const elements = {
-    stimulus: root.querySelector("[data-stimulus]"),
-    details: root.querySelector("[data-details]"),
-    index: root.querySelector("[data-index]"),
-    retryStimulus: root.querySelector("[data-retry-stimulus]"),
-    retryIndex: root.querySelector("[data-retry-index]"),
-    retryMessage: root.querySelector("[data-retry-message]"),
-    status: root.querySelector("[data-status]"),
-    startStatus: root.querySelector("[data-start-status]"),
-    targetStatus: root.querySelector("[data-target-status]"),
+    stimulus: $("[data-stimulus]"),
+    details: $("[data-details]"),
+    index: $("[data-index]"),
+    retryStimulus: $("[data-retry-stimulus]"),
+    retryIndex: $("[data-retry-index]"),
+    retryMessage: $("[data-retry-message]"),
+    status: $("[data-status]"),
+    startStatus: $("[data-start-status]"),
+    targetStatus: $("[data-target-status]"),
+    clock: $("[data-session-clock]"),
+    stopTrigger: $("[data-stop-trigger]"),
+    stopConfirm: $("[data-stop-confirm]"),
+    level: $("[data-level]"),
+    limit: $("[data-limit]"),
+    limitBar: $("[data-limit-bar]"),
+    limitLabel: $("[data-limit-label]"),
+    recorded: $("[data-session-recorded]"),
+    recordedLabel: $("[data-session-recorded-label]"),
   };
+  const levelBars = elements.level ? [...elements.level.children] : [];
 
   let stream = null;
   let recorder = null;
@@ -32,114 +56,145 @@ if (root && configElement) {
   let currentIndex = config.stimulus_index;
   let continuedAfterTarget = config.continued_after_target;
   let progress = config.progress;
-  const sessionStartedAt = Date.parse(config.started_at) || Date.now();
   let busy = false;
+  let currentScreen = null;
+  let recordedThisVisit = 0;
+  let sessionEndedAt = null;
+  const sessionStartedAt = Date.parse(config.started_at) || Date.now();
+  const limitMs = config.max_duration_seconds * 1000;
+
+  /* --------------------------------------------------------------- views */
 
   function showScreen(name) {
+    currentScreen = name;
+    root.dataset.currentScreen = name;
+    if ((name === "finished" || name === "aborted") && !sessionEndedAt) {
+      sessionEndedAt = Date.now();
+      renderProgress();
+    }
     for (const [screenName, element] of Object.entries(screens)) {
-      element.classList.toggle("is-hidden", screenName !== name);
+      element.hidden = screenName !== name;
     }
+    const active = name === "recording" || name === "retry";
+    elements.stopTrigger.hidden = !active;
+    if (!active) hideStopConfirm();
+    const focusTarget = screens[name] && screens[name].querySelector("[data-autofocus]");
+    if (focusTarget) focusTarget.focus({ preventScroll: true });
   }
 
-  function csrfToken() {
-    const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : "";
-  }
-
-  async function post(url, options = {}) {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "X-CSRFToken": csrfToken(),
-        ...(options.headers || {}),
-      },
-      body: options.body,
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(payload.error || `Request failed with status ${response.status}.`);
-    }
-    return payload;
+  function setStatus(element, message, { error = false } = {}) {
+    if (!element) return;
+    element.textContent = message || "";
+    element.classList.toggle("is-error", Boolean(error));
   }
 
   function endpoint(suffix) {
     return `/recordings/sessions/${config.session_id}/${suffix}`;
   }
 
-  function percent(covered, total) {
-    if (!total) return 0;
-    return Math.min(100, Math.max(0, (covered / total) * 100));
+  function post(url, options) {
+    return MTR.postJSON(url, options);
   }
 
-  function formatDuration(totalSeconds) {
-    const boundedSeconds = Math.max(0, Math.floor(totalSeconds));
-    const minutes = Math.floor(boundedSeconds / 60);
-    const seconds = String(boundedSeconds % 60).padStart(2, "0");
-    return `${minutes}:${seconds}`;
+  function percent(covered, total) {
+    if (!total) return 0;
+    return Math.min(1, Math.max(0, covered / total));
   }
 
   function sessionElapsedSeconds() {
-    return Math.max(0, (Date.now() - sessionStartedAt) / 1000);
+    return Math.max(0, ((sessionEndedAt || Date.now()) - sessionStartedAt) / 1000);
+  }
+
+  function setMeter(key, covered, total, text) {
+    const count = root.querySelector(`[data-progress-${key}-count]`);
+    const bar = root.querySelector(`[data-progress-${key}-bar]`);
+    const track = root.querySelector(`[data-progress-${key}-track]`);
+    const meter = root.querySelector(`[data-meter="${key}"]`);
+    if (!count || !bar) return;
+    const fraction = percent(covered, total);
+    count.textContent = text;
+    bar.style.transform = `scaleX(${fraction})`;
+    if (track) {
+      track.setAttribute("aria-valuemax", String(Math.round(total) || 0));
+      track.setAttribute("aria-valuenow", String(Math.round(Math.min(covered, total)) || 0));
+      track.setAttribute("aria-valuetext", text);
+    }
+    if (meter) meter.classList.toggle("meter--complete", fraction >= 1);
   }
 
   function renderProgress() {
-    for (const container of root.querySelectorAll(
-      "[data-progress], [data-target-progress]",
-    )) {
-      const sessionCount = container.querySelector("[data-progress-session-count]");
-      const sessionBar = container.querySelector("[data-progress-session-bar]");
-      const baseCount = container.querySelector("[data-progress-base-count]");
-      const baseBar = container.querySelector("[data-progress-base-bar]");
-      const toneCount = container.querySelector("[data-progress-tone-count]");
-      const toneBar = container.querySelector("[data-progress-tone-bar]");
-
-      if (sessionCount && sessionBar) {
-        const elapsed = sessionElapsedSeconds();
-        sessionCount.textContent =
-          `${formatDuration(elapsed)} / ${formatDuration(config.target_duration_seconds)}`;
-        sessionBar.style.width =
-          `${percent(elapsed, config.target_duration_seconds)}%`;
-      }
-      if (baseCount && baseBar) {
-        baseCount.textContent = `${progress.base_covered} / ${progress.base_total}`;
-        baseBar.style.width = `${percent(progress.base_covered, progress.base_total)}%`;
-      }
-      if (toneCount && toneBar && progress.show_tone_progress) {
-        toneCount.textContent = `${progress.tone_covered} / ${progress.tone_total}`;
-        toneBar.style.width = `${percent(progress.tone_covered, progress.tone_total)}%`;
-      }
+    const elapsed = sessionElapsedSeconds();
+    const target = config.target_duration_seconds;
+    elements.clock.textContent = MTR.formatClock(elapsed);
+    setMeter(
+      "session",
+      elapsed,
+      target,
+      `${MTR.formatClock(Math.min(elapsed, target))} / ${MTR.formatClock(target)}`,
+    );
+    const number = (value) => Number(value || 0).toLocaleString();
+    setMeter(
+      "base",
+      progress.base_covered,
+      progress.base_total,
+      `${number(progress.base_covered)} / ${number(progress.base_total)}`,
+    );
+    if (progress.show_tone_progress) {
+      setMeter(
+        "tone",
+        progress.tone_covered,
+        progress.tone_total,
+        `${number(progress.tone_covered)} / ${number(progress.tone_total)}`,
+      );
     }
+  }
+
+  function renderRecordedCount() {
+    elements.recorded.textContent = recordedThisVisit.toLocaleString();
+    elements.recordedLabel.textContent =
+      recordedThisVisit === 1 ? "syllable recorded in this visit" : "syllables recorded in this visit";
   }
 
   function renderStimulus() {
     const text = currentStimulus ? currentStimulus.display_text : "";
-    elements.stimulus.textContent = text;
-    elements.retryStimulus.textContent = text;
+    const tone = currentStimulus ? currentStimulus.target_tone : null;
+    for (const element of [elements.stimulus, elements.retryStimulus]) {
+      element.textContent = text;
+      element.className = element.className.replace(/\btone-\d\b/g, "").trim();
+      if (tone) element.classList.add(`tone-${tone}`);
+    }
     elements.index.textContent = `Prompt ${currentIndex}`;
     elements.retryIndex.textContent = `Prompt ${currentIndex}`;
 
-    const details = [];
-    if (currentStimulus && currentStimulus.target_tone !== null) {
-      details.push(`Tone ${currentStimulus.target_tone}`);
+    elements.details.textContent = "";
+    if (tone) {
+      const chip = document.createElement("span");
+      chip.className = `tone-chip tone-${tone}`;
+      chip.innerHTML = MTR.contourSVG(tone);
+      chip.append(`Tone ${tone} · ${MTR.TONE_NAMES[tone] || ""}`);
+      elements.details.append(chip);
     }
     if (currentStimulus && currentStimulus.ipa_base) {
-      details.push(`/${currentStimulus.ipa_base}/`);
+      const ipa = document.createElement("span");
+      ipa.className = "rec-ipa";
+      ipa.title = "Pronunciation in IPA";
+      ipa.textContent = `/${currentStimulus.ipa_base}/`;
+      elements.details.append(ipa);
     }
-    elements.details.textContent = details.join("  ·  ");
   }
 
   function setControlsDisabled(disabled) {
-    for (const button of screens.recording.querySelectorAll(
-      '[data-action="next"], [data-action="redo"], [data-action="abort"]',
-    )) {
+    for (const button of screens.recording.querySelectorAll("[data-action]")) {
       button.disabled = disabled;
+    }
+    elements.stopTrigger.disabled = disabled;
+    if (!disabled && currentScreen === "recording" && document.activeElement === document.body) {
+      screens.recording.querySelector('[data-action="next"]').focus({ preventScroll: true });
     }
   }
 
   function setRetryControlsDisabled(disabled) {
-    for (const button of screens.retry.querySelectorAll(
-      '[data-action="try-again"], [data-action="abort"]',
-    )) {
+    for (const button of screens.retry.querySelectorAll("[data-action]")) {
       button.disabled = disabled;
     }
   }
@@ -147,9 +202,100 @@ if (root && configElement) {
   function showRetryScreen(message) {
     elements.retryMessage.textContent = message;
     setRetryControlsDisabled(false);
+    elements.stopTrigger.disabled = false;
     busy = false;
     showScreen("retry");
   }
+
+  function showStopConfirm() {
+    elements.stopConfirm.hidden = false;
+    elements.stopConfirm.querySelector('[data-action="abort-cancel"]').focus({ preventScroll: true });
+  }
+
+  function hideStopConfirm() {
+    if (elements.stopConfirm) elements.stopConfirm.hidden = true;
+  }
+
+  /* ----------------------------------------------------------- live meter */
+
+  let audioContext = null;
+  let analyser = null;
+  let sourceNode = null;
+  let meterFrame = null;
+  let lastMeterTick = 0;
+  const levelHistory = new Array(levelBars.length).fill(0);
+  const sampleBuffer = new Uint8Array(1024);
+
+  function connectMeter() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass || !stream || !levelBars.length) return;
+    try {
+      if (!audioContext) audioContext = new AudioContextClass();
+      if (audioContext.state === "suspended") audioContext.resume();
+      if (sourceNode) sourceNode.disconnect();
+      sourceNode = audioContext.createMediaStreamSource(stream);
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 1024;
+      sourceNode.connect(analyser);
+    } catch (error) {
+      analyser = null;
+    }
+  }
+
+  function meterLoop(now) {
+    meterFrame = window.requestAnimationFrame(meterLoop);
+    if (now - lastMeterTick < 55) return;
+    lastMeterTick = now;
+
+    if (segmentStartedAt) {
+      const remaining = Math.max(0, limitMs - (Date.now() - segmentStartedAt));
+      elements.limitLabel.textContent = `${Math.ceil(remaining / 1000)} s`;
+      elements.limit.classList.toggle("is-late", remaining <= 2000);
+    }
+
+    if (!analyser) return;
+    analyser.getByteTimeDomainData(sampleBuffer);
+    let sum = 0;
+    for (const value of sampleBuffer) {
+      const centred = (value - 128) / 128;
+      sum += centred * centred;
+    }
+    const rms = Math.sqrt(sum / sampleBuffer.length);
+    const level = Math.min(1, Math.pow(rms * 5, 0.7));
+    levelHistory.shift();
+    levelHistory.push(level);
+    levelBars.forEach((bar, index) => {
+      bar.style.transform = `scaleY(${Math.max(0.12, levelHistory[index])})`;
+    });
+  }
+
+  function startLiveFeedback() {
+    connectMeter();
+    if (elements.limitBar.getAnimations) {
+      for (const animation of elements.limitBar.getAnimations()) animation.cancel();
+    }
+    if (elements.limitBar.animate) {
+      elements.limitBar.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], {
+        duration: limitMs,
+        easing: "linear",
+        fill: "forwards",
+      });
+    }
+    elements.limit.classList.remove("is-late");
+    if (meterFrame === null) meterFrame = window.requestAnimationFrame(meterLoop);
+  }
+
+  function stopLiveFeedback() {
+    if (meterFrame !== null) window.cancelAnimationFrame(meterFrame);
+    meterFrame = null;
+    if (elements.limitBar.getAnimations) {
+      for (const animation of elements.limitBar.getAnimations()) animation.pause();
+    }
+    levelHistory.fill(0);
+    for (const bar of levelBars) bar.style.transform = "";
+  }
+
+  /* --------------------------------------------------------- microphone */
 
   function clearTimer() {
     if (segmentTimer !== null) {
@@ -159,31 +305,25 @@ if (root && configElement) {
   }
 
   function stopMicrophone() {
+    stopLiveFeedback();
+    if (sourceNode) {
+      sourceNode.disconnect();
+      sourceNode = null;
+    }
     if (stream) {
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
+      for (const track of stream.getTracks()) track.stop();
     }
     stream = null;
   }
 
   function supportedMimeType() {
-    const options = [
-      "audio/webm;codecs=opus",
-      "audio/webm",
-      "audio/ogg;codecs=opus",
-      "audio/mp4",
-    ];
+    const options = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
     return options.find((type) => MediaRecorder.isTypeSupported(type)) || "";
   }
 
   function extensionForMimeType(mimeType) {
     const mediaType = mimeType.split(";", 1)[0].trim().toLowerCase();
-    const extensions = {
-      "audio/webm": "webm",
-      "audio/ogg": "ogg",
-      "audio/mp4": "mp4",
-    };
+    const extensions = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "mp4" };
     const extension = extensions[mediaType];
     if (!extension) {
       throw new Error("This browser's recording format is not supported for upload.");
@@ -192,16 +332,18 @@ if (root && configElement) {
   }
 
   async function ensureMicrophone() {
-    if (stream && stream.active) {
-      return;
-    }
+    if (stream && stream.active) return;
     if (!window.isSecureContext) {
       throw new Error("Microphone access requires HTTPS or localhost.");
     }
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      throw new Error("This browser does not support microphone recording.");
+      throw new Error("This browser does not support microphone recording. Try a current version of Chrome, Firefox, Edge or Safari.");
     }
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      throw new Error(MTR.microphoneErrorMessage(error));
+    }
   }
 
   function discardRecorder() {
@@ -220,19 +362,22 @@ if (root && configElement) {
     const mimeType = supportedMimeType();
     recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) {
-        chunks.push(event.data);
-      }
+      if (event.data.size > 0) chunks.push(event.data);
     };
     recorder.start();
     segmentStartedAt = Date.now();
-    segmentTimer = window.setTimeout(handleTimeout, config.max_duration_seconds * 1000);
+    segmentTimer = window.setTimeout(handleTimeout, limitMs);
     renderStimulus();
-    elements.status.textContent = continuedAfterTarget
-      ? "Recording. Thank you for completing your session. You may stop the session at any time."
-      : "Recording";
+    setStatus(
+      elements.status,
+      continuedAfterTarget
+        ? "Thank you for completing your session. You may stop the session at any time."
+        : "",
+    );
+    const wasRecording = currentScreen === "recording";
+    if (!wasRecording) showScreen("recording");
     setControlsDisabled(false);
-    showScreen("recording");
+    startLiveFeedback();
   }
 
   function stopAndCollect() {
@@ -244,9 +389,7 @@ if (root && configElement) {
       const activeRecorder = recorder;
       activeRecorder.onerror = () => reject(new Error("The browser could not finish the recording."));
       activeRecorder.onstop = () => {
-        const blob = new Blob(chunks, {
-          type: activeRecorder.mimeType || chunks[0]?.type || "",
-        });
+        const blob = new Blob(chunks, { type: activeRecorder.mimeType || chunks[0]?.type || "" });
         recorder = null;
         chunks = [];
         resolve(blob);
@@ -255,20 +398,21 @@ if (root && configElement) {
     });
   }
 
+  /* ------------------------------------------------------------- actions */
+
   async function acceptCurrent() {
     if (busy) return;
     busy = true;
     clearTimer();
     setControlsDisabled(true);
-    elements.status.textContent = "Finishing recording...";
+    hideStopConfirm();
+    setStatus(elements.status, "Saving…");
 
     try {
-      await new Promise((resolve) =>
-        window.setTimeout(resolve, config.post_click_buffer_ms),
-      );
+      await new Promise((resolve) => window.setTimeout(resolve, config.post_click_buffer_ms));
       const endedAt = Date.now();
       const blob = await stopAndCollect();
-      elements.status.textContent = "Saving...";
+      stopLiveFeedback();
 
       const form = new FormData();
       form.append("audio", blob, `prompt-${currentIndex}.${extensionForMimeType(blob.type)}`);
@@ -280,7 +424,10 @@ if (root && configElement) {
 
       const result = await post(endpoint("attempts/accepted/"), { body: form });
       progress = result.progress || progress;
+      recordedThisVisit += 1;
+      renderRecordedCount();
       renderProgress();
+
       if (result.session_done) {
         stopMicrophone();
         showScreen("finished");
@@ -297,8 +444,21 @@ if (root && configElement) {
         return;
       }
       await startSegment();
+      if (recordedThisVisit % 25 === 0) {
+        setStatus(elements.status, `${recordedThisVisit} syllables recorded in this visit.`);
+      }
     } catch (error) {
-      elements.status.textContent = error.message;
+      // The attempt could not be saved; the server still expects this
+      // stimulus, so start a fresh segment for it when possible.
+      setStatus(elements.status, error.message, { error: true });
+      try {
+        if (!recorder) await startSegment();
+        setStatus(elements.status, `${error.message} Say the syllable again, then press Next.`, {
+          error: true,
+        });
+      } catch (restartError) {
+        setStatus(elements.status, restartError.message, { error: true });
+      }
       setControlsDisabled(false);
     } finally {
       busy = false;
@@ -310,10 +470,10 @@ if (root && configElement) {
     busy = true;
     clearTimer();
     setControlsDisabled(true);
-    const duration = segmentStartedAt
-      ? Math.max(0, (Date.now() - segmentStartedAt) / 1000)
-      : 0;
+    hideStopConfirm();
+    const duration = segmentStartedAt ? Math.max(0, (Date.now() - segmentStartedAt) / 1000) : 0;
     discardRecorder();
+    stopLiveFeedback();
 
     try {
       const result = await post(endpoint("attempts/retry/"), {
@@ -336,10 +496,10 @@ if (root && configElement) {
     }
   }
 
-  async function handleTimeout() {
-    await recordRetry(
+  function handleTimeout() {
+    return recordRetry(
       "timed_out",
-      `This prompt exceeded ${config.max_duration_seconds} seconds. Try it again.`,
+      `Time ran out: each syllable has ${config.max_duration_seconds} seconds. Press Try again and read it once more.`,
     );
   }
 
@@ -352,8 +512,16 @@ if (root && configElement) {
       await post(endpoint("abort/"));
       showScreen("aborted");
     } catch (error) {
-      elements.status.textContent = error.message;
+      hideStopConfirm();
+      const statusElement = currentScreen === "retry" ? elements.retryMessage : elements.status;
+      setStatus(statusElement, error.message, { error: true });
       busy = false;
+      if (currentScreen === "recording") {
+        // The segment was discarded above; record the syllable afresh.
+        startSegment().catch((restartError) =>
+          setStatus(elements.status, restartError.message, { error: true }),
+        );
+      }
     }
   }
 
@@ -365,7 +533,7 @@ if (root && configElement) {
       await post(endpoint("finish/"));
       showScreen("finished");
     } catch (error) {
-      elements.targetStatus.textContent = error.message;
+      setStatus(elements.targetStatus, error.message, { error: true });
       busy = false;
     }
   }
@@ -378,32 +546,44 @@ if (root && configElement) {
       continuedAfterTarget = true;
       await startSegment();
     } catch (error) {
-      elements.targetStatus.textContent = error.message;
+      setStatus(elements.targetStatus, error.message, { error: true });
     } finally {
       busy = false;
     }
   }
 
+  async function beginRecording(button, statusElement) {
+    button.disabled = true;
+    setStatus(statusElement, "Waiting for microphone access…");
+    try {
+      await startSegment();
+      setStatus(statusElement, "");
+    } catch (error) {
+      setStatus(statusElement, error.message, { error: true });
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   root.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-action]");
-    if (!button) return;
+    if (!button || button.disabled) return;
     const action = button.dataset.action;
-    if (action === "begin" || action === "try-again") {
-      button.disabled = true;
-      try {
-        await startSegment();
-      } catch (error) {
-        const statusElement =
-          action === "try-again" ? elements.retryMessage : elements.startStatus;
-        statusElement.textContent = error.message;
-      } finally {
-        button.disabled = false;
-      }
+    if (action === "begin") {
+      await beginRecording(button, elements.startStatus);
+    } else if (action === "try-again") {
+      await beginRecording(button, elements.retryMessage);
     } else if (action === "next") {
       await acceptCurrent();
     } else if (action === "redo") {
-      await recordRetry("speaker_rejected", "Redo recorded. Try the prompt again.");
+      await recordRetry("speaker_rejected", "Attempt discarded. Press Try again and say the syllable once more.");
     } else if (action === "abort") {
+      showStopConfirm();
+    } else if (action === "abort-cancel") {
+      hideStopConfirm();
+      const next = screens[currentScreen]?.querySelector("[data-autofocus]");
+      if (next) next.focus({ preventScroll: true });
+    } else if (action === "abort-confirm") {
       await stopSession();
     } else if (action === "continue") {
       await continueSession();
@@ -412,8 +592,42 @@ if (root && configElement) {
     }
   });
 
+  if (MTR.onShortcut) {
+    MTR.onShortcut((event) => {
+      if (event.repeat || busy) return;
+      const key = event.key;
+      const isConfirm = key === "Enter" || key === " ";
+      if (!elements.stopConfirm.hidden) {
+        if (key === "Escape") {
+          event.preventDefault();
+          hideStopConfirm();
+        }
+        return;
+      }
+      if (currentScreen === "recording") {
+        if ((isConfirm || key === "ArrowRight") && !MTR.focusIsInteractive()) {
+          event.preventDefault();
+          acceptCurrent();
+        } else if (key === "r" || key === "R") {
+          event.preventDefault();
+          recordRetry("speaker_rejected", "Attempt discarded. Press Try again and say the syllable once more.");
+        }
+      } else if (currentScreen === "retry" && isConfirm && !MTR.focusIsInteractive()) {
+        event.preventDefault();
+        beginRecording(screens.retry.querySelector('[data-action="try-again"]'), elements.retryMessage);
+      }
+    });
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && audioContext?.state === "suspended") {
+      audioContext.resume();
+    }
+  });
+
   renderStimulus();
   renderProgress();
+  renderRecordedCount();
   window.setInterval(renderProgress, 1000);
   showScreen(config.target_pending ? "target" : "start");
-}
+})();

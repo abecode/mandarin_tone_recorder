@@ -1,171 +1,208 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Recording experiment{% endblock %}
+{% block title %}Recording | {{ session.enrollment.experiment.name }}{% endblock %}
+{% block body_class %}is-task is-focus-mode{% endblock %}
+{# No link out of a running session: the header is only a label here. #}
+{% block brand %}
+  <span class="brand">
+    {% include "partials/brand_mark.html" %}
+    <span class="brand-name">Mandarin Tone Recorder</span>
+  </span>
+{% endblock %}
+{% block header_nav %}{% endblock %}
+{% block footer %}{% endblock %}
 
 {% block content %}
-  <section class="recorder" data-recorder>
-    <div class="recorder-screen" data-screen="start">
-      <p class="step-label">{{ session.enrollment.experiment.name }}</p>
-      <h1>Ready to record</h1>
-      <p>Allow microphone access, then read each prompt aloud.</p>
-      <button type="button" data-action="begin">Start recording</button>
-      <div class="recorder-progress" data-progress>
-        <div class="recorder-progress-item">
-          <div class="recorder-progress-label">
-            <span>Session target</span>
-            <span data-progress-session-count></span>
-          </div>
-          <div class="recorder-progress-bar" aria-hidden="true">
-            <span data-progress-session-bar></span>
-          </div>
-        </div>
-        <div class="recorder-progress-item">
-          <div class="recorder-progress-label">
-            <span>Base syllables</span>
-            <span data-progress-base-count></span>
-          </div>
-          <div class="recorder-progress-bar" aria-hidden="true">
-            <span data-progress-base-bar></span>
-          </div>
-        </div>
-        {% if recorder_config.progress.show_tone_progress %}
-          <div class="recorder-progress-item" data-progress-tone>
-            <div class="recorder-progress-label">
-              <span>Syllable-tone items</span>
-              <span data-progress-tone-count></span>
-            </div>
-            <div class="recorder-progress-bar" aria-hidden="true">
-              <span data-progress-tone-bar></span>
-            </div>
-          </div>
-        {% endif %}
-      </div>
-      <p class="recorder-status" data-start-status role="status"></p>
-    </div>
+  <div class="container">
+    <section class="rec" data-recorder data-current-screen="start" aria-label="Recording session">
 
-    <div class="recorder-screen is-hidden" data-screen="recording">
-      <p class="recorder-index" data-index></p>
-      <div class="recorder-stimulus" data-stimulus></div>
-      <div class="recorder-details" data-details></div>
-      <div class="recorder-progress" data-progress>
-        <div class="recorder-progress-item">
-          <div class="recorder-progress-label">
-            <span>Session target</span>
-            <span data-progress-session-count></span>
+      <div class="rec-bar">
+        <span class="rec-bar-title">{{ session.enrollment.experiment.name }}</span>
+        <div class="rec-bar-right">
+          <span class="rec-clock" title="Time in this session">
+            {% include "partials/icon.html" with name="clock" %}
+            <span class="visually-hidden">Session time</span>
+            <span data-session-clock>0:00</span>
+          </span>
+          <button type="button" class="btn btn--sm btn--danger-quiet" data-action="abort" data-stop-trigger hidden>
+            Stop session
+          </button>
+        </div>
+      </div>
+
+      <div class="rec-confirm" data-stop-confirm role="group" aria-labelledby="stop-question" hidden>
+        <p id="stop-question">
+          Stop this session?
+          <span>Recordings you already saved are kept. The syllable on screen now is discarded.</span>
+        </p>
+        <div class="button-row">
+          <button type="button" class="btn btn--danger" data-action="abort-confirm">Stop session</button>
+          <button type="button" class="btn" data-action="abort-cancel">Keep recording</button>
+        </div>
+      </div>
+
+      {# ---------------------------------------------------------------- start #}
+      <div class="rec-stage rec-stage--intro" data-screen="start" aria-labelledby="start-title">
+        <h1 id="start-title" tabindex="-1">Turn on your microphone</h1>
+        <p>
+          Your browser will ask for permission. As soon as you allow it, the
+          first syllable appears and recording begins.
+        </p>
+        <button type="button" class="btn btn--primary btn--lg" data-action="begin" data-autofocus>
+          {% include "partials/icon.html" with name="mic" %}
+          Start recording
+        </button>
+        <p class="status-line" data-start-status role="status" aria-live="polite"></p>
+        <p class="kbd-hint muted">
+          With a keyboard: <kbd>Enter</kbd> for Next, <kbd>R</kbd> for Redo.
+        </p>
+      </div>
+
+      {# ------------------------------------------------------------ recording #}
+      <div class="card rec-stage" data-screen="recording" hidden>
+        <p class="rec-index" data-index></p>
+        <h1 class="rec-stimulus" data-stimulus lang="zh-Latn-pinyin" tabindex="-1"></h1>
+        <div class="rec-details" data-details></div>
+
+        <div class="rec-live">
+          <div class="rec-live-row">
+            <span class="rec-pill"><span class="rec-dot" aria-hidden="true"></span>Recording</span>
+            <span class="rec-level" data-level aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+            </span>
+            <span class="rec-limit-label" data-limit-label aria-hidden="true"></span>
           </div>
-          <div class="recorder-progress-bar" aria-hidden="true">
-            <span data-progress-session-bar></span>
+          <div class="rec-limit" data-limit aria-hidden="true"><span data-limit-bar></span></div>
+        </div>
+
+        <div class="rec-actions">
+          <button type="button" class="btn btn--lg" data-action="redo">
+            {% include "partials/icon.html" with name="redo" %}
+            Redo
+            <kbd class="kbd kbd-hint" aria-hidden="true">R</kbd>
+          </button>
+          <button type="button" class="btn btn--primary btn--lg" data-action="next" data-autofocus>
+            Next
+            <kbd class="kbd kbd-hint" aria-hidden="true">↵</kbd>
+          </button>
+        </div>
+        <p class="status-line" data-status role="status" aria-live="polite"></p>
+      </div>
+
+      {# ---------------------------------------------------------------- retry #}
+      <div class="card rec-stage" data-screen="retry" hidden>
+        <p class="rec-index" data-retry-index></p>
+        <p class="rec-stimulus" data-retry-stimulus lang="zh-Latn-pinyin"></p>
+        <div class="notice" role="status">
+          {% include "partials/icon.html" with name="info" %}
+          <span data-retry-message></span>
+        </div>
+        <div class="rec-actions rec-actions--single">
+          <button type="button" class="btn btn--primary btn--lg" data-action="try-again" data-autofocus>
+            {% include "partials/icon.html" with name="mic" %}
+            Try again
+            <kbd class="kbd kbd-hint" aria-hidden="true">↵</kbd>
+          </button>
+        </div>
+      </div>
+
+      {# --------------------------------------------------------------- target #}
+      <div class="rec-stage rec-stage--intro" data-screen="target" data-prime-contours hidden>
+        <div class="rec-celebrate" aria-hidden="true">
+          <span class="tone-1">{% include "partials/contour.html" with tone=1 %}</span>
+          <span class="tone-2">{% include "partials/contour.html" with tone=2 %}</span>
+          <span class="tone-3">{% include "partials/contour.html" with tone=3 %}</span>
+          <span class="tone-4">{% include "partials/contour.html" with tone=4 %}</span>
+        </div>
+        <h1 tabindex="-1" data-autofocus>Thank you for completing your session</h1>
+        <p>Session target reached. You may finish now or continue recording additional prompts.</p>
+        <div class="button-row">
+          <button type="button" class="btn btn--primary btn--lg" data-action="continue">Continue recording</button>
+          <button type="button" class="btn btn--lg" data-action="finish">Finish session</button>
+        </div>
+        <p class="status-line" data-target-status role="status" aria-live="polite"></p>
+      </div>
+
+      {# ------------------------------------------------------------- finished #}
+      <div class="rec-stage rec-stage--intro" data-screen="finished" data-prime-contours hidden>
+        <div class="rec-celebrate" aria-hidden="true">
+          <span class="tone-1">{% include "partials/contour.html" with tone=1 %}</span>
+          <span class="tone-2">{% include "partials/contour.html" with tone=2 %}</span>
+          <span class="tone-3">{% include "partials/contour.html" with tone=3 %}</span>
+          <span class="tone-4">{% include "partials/contour.html" with tone=4 %}</span>
+        </div>
+        <h1 tabindex="-1" data-autofocus>Recording finished</h1>
+        <p>Your completed recordings have been saved. Thank you for taking part.</p>
+        <div class="button-row">
+          <a class="btn btn--primary" href="{% url 'home' %}">Return home</a>
+        </div>
+      </div>
+
+      {# -------------------------------------------------------------- aborted #}
+      <div class="rec-stage rec-stage--intro" data-screen="aborted" hidden>
+        <h1 tabindex="-1" data-autofocus>Session stopped</h1>
+        <p>Your completed recordings were saved. The current incomplete prompt was discarded.</p>
+        <div class="button-row">
+          <form method="post" action="{% url 'recordings:start' enrollment_id=session.enrollment_id %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn--primary">Start a new session</button>
+          </form>
+          <a class="btn" href="{% url 'home' %}">Return home</a>
+        </div>
+      </div>
+
+      {# ------------------------------------------------------------- progress #}
+      <div class="rec-progress" data-progress>
+        <div class="meter" data-meter="session">
+          <div class="meter-head">
+            <span class="meter-label" id="meter-session">Session target</span>
+            <span class="meter-value" data-progress-session-count></span>
+          </div>
+          <div class="meter-track" role="progressbar" aria-labelledby="meter-session" aria-valuemin="0" data-progress-session-track>
+            <span class="meter-fill" data-progress-session-bar></span>
           </div>
         </div>
-        <div class="recorder-progress-item">
-          <div class="recorder-progress-label">
-            <span>Base syllables</span>
-            <span data-progress-base-count></span>
-          </div>
-          <div class="recorder-progress-bar" aria-hidden="true">
-            <span data-progress-base-bar></span>
-          </div>
-        </div>
-        {% if recorder_config.progress.show_tone_progress %}
-          <div class="recorder-progress-item" data-progress-tone>
-            <div class="recorder-progress-label">
-              <span>Syllable-tone items</span>
-              <span data-progress-tone-count></span>
-            </div>
-            <div class="recorder-progress-bar" aria-hidden="true">
-              <span data-progress-tone-bar></span>
-            </div>
-          </div>
-        {% endif %}
-      </div>
-      <div class="recorder-actions">
-        <button type="button" class="button-secondary" data-action="redo">Redo</button>
-        <button type="button" class="button-accept" data-action="next">Next</button>
-        <button type="button" class="button-danger" data-action="abort">Stop session</button>
-      </div>
-      <p class="recorder-status" data-status role="status"></p>
-    </div>
+        <p class="rec-session-count" aria-live="polite">
+          <strong data-session-recorded>0</strong> <span data-session-recorded-label>syllables recorded in this visit</span>
+        </p>
 
-    <div class="recorder-screen is-hidden" data-screen="retry">
-      <p class="recorder-index" data-retry-index></p>
-      <div class="recorder-stimulus" data-retry-stimulus></div>
-      <p class="recorder-state-message" data-retry-message></p>
-      <div class="recorder-actions">
-        <button type="button" data-action="try-again">Try again</button>
-        <button type="button" class="button-danger" data-action="abort">Stop session</button>
-      </div>
-    </div>
-
-    <div class="recorder-screen is-hidden" data-screen="target">
-      <p class="step-label">Session target reached</p>
-      <h1>Thank you for completing your session</h1>
-      <p>You may finish now or continue recording additional prompts.</p>
-      <div class="recorder-progress" data-target-progress>
-        <div class="recorder-progress-item">
-          <div class="recorder-progress-label">
-            <span>Session target</span>
-            <span data-progress-session-count></span>
-          </div>
-          <div class="recorder-progress-bar" aria-hidden="true">
-            <span data-progress-session-bar></span>
-          </div>
-        </div>
-        <div class="recorder-progress-item">
-          <div class="recorder-progress-label">
-            <span>Base syllables</span>
-            <span data-progress-base-count></span>
-          </div>
-          <div class="recorder-progress-bar" aria-hidden="true">
-            <span data-progress-base-bar></span>
-          </div>
-        </div>
-        {% if recorder_config.progress.show_tone_progress %}
-          <div class="recorder-progress-item" data-progress-tone>
-            <div class="recorder-progress-label">
-              <span>Syllable-tone items</span>
-              <span data-progress-tone-count></span>
-            </div>
-            <div class="recorder-progress-bar" aria-hidden="true">
-              <span data-progress-tone-bar></span>
+        {% comment %} The whole syllable set is far larger than one session, so its
+           meters barely move. They are here for the curious, not as a goal. {% endcomment %}
+        <details class="rec-coverage">
+          <summary>Your coverage of the full syllable set</summary>
+          <div class="rec-coverage-body">
+            <p>The full set is large. Nobody is expected to finish it in one session.</p>
+            <div class="meters">
+              <div class="meter" data-meter="base">
+                <div class="meter-head">
+                  <span class="meter-label" id="meter-base">Base syllables</span>
+                  <span class="meter-value" data-progress-base-count></span>
+                </div>
+                <div class="meter-track" role="progressbar" aria-labelledby="meter-base" aria-valuemin="0" data-progress-base-track>
+                  <span class="meter-fill" data-progress-base-bar></span>
+                </div>
+              </div>
+              {% if recorder_config.progress.show_tone_progress %}
+                <div class="meter" data-meter="tone" data-progress-tone>
+                  <div class="meter-head">
+                    <span class="meter-label" id="meter-tone">Syllable-tone items</span>
+                    <span class="meter-value" data-progress-tone-count></span>
+                  </div>
+                  <div class="meter-track" role="progressbar" aria-labelledby="meter-tone" aria-valuemin="0" data-progress-tone-track>
+                    <span class="meter-fill" data-progress-tone-bar></span>
+                  </div>
+                </div>
+              {% endif %}
             </div>
           </div>
-        {% endif %}
+        </details>
       </div>
-      <div class="recorder-actions">
-        <button type="button" class="button-accept" data-action="continue">Continue</button>
-        <button type="button" class="button-secondary" data-action="finish">Finish session</button>
-      </div>
-      <p class="recorder-status" data-target-status role="status"></p>
-    </div>
-
-    <div class="recorder-screen is-hidden" data-screen="finished">
-      <p class="step-label">Complete</p>
-      <h1>Recording finished</h1>
-      <p>Your completed recordings have been saved.</p>
-      <a class="primary-action" href="{% url 'home' %}">Return home</a>
-    </div>
-
-    <div class="recorder-screen is-hidden" data-screen="aborted">
-      <p class="step-label">Stopped</p>
-      <h1>Session stopped</h1>
-      <p>Your completed recordings were saved. The current incomplete prompt was discarded.</p>
-      <div class="recorder-actions">
-        <form
-          method="post"
-          action="{% url 'recordings:start' enrollment_id=session.enrollment_id %}"
-        >
-          {% csrf_token %}
-          <button type="submit">Restart experiment</button>
-        </form>
-        <a class="primary-action" href="{% url 'home' %}">Return home</a>
-      </div>
-    </div>
-  </section>
+    </section>
+  </div>
 
   {{ recorder_config|json_script:"recorder-config" }}
-  <script
-    src="{% static 'js/recorder.js' %}?v={{ recorder_config.asset_version }}"
-    defer
-  ></script>
+  <script src="{% static 'js/recorder.js' %}?v={{ recorder_config.asset_version }}&amp;ui=3" defer></script>
 {% endblock %}

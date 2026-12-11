@@ -1,40 +1,72 @@
 {% extends "base.html" %}
 
-{% block title %}Practice{% endblock %}
+{% block title %}Practice | Mandarin Tone Recorder{% endblock %}
 
 {% block content %}
-  <section class="workspace">
-    <h1>Practice</h1>
+  <div class="container">
+    <div class="page-head">
+      <h1>Practice</h1>
+      <p>
+        Read a sentence aloud, check yourself with pinyin hints and audio, then
+        move on. Pick a deck or create one from sentences you are studying.
+      </p>
+    </div>
 
-    <form method="post" class="study-form">
-      {% csrf_token %}
-      {{ form.non_field_errors }}
-      {% for field in form %}
-        <fieldset>
-          <legend>{{ field.label }}</legend>
-          {{ field.errors }}
-          <div class="choice-list">{{ field }}</div>
-          {% if field.help_text %}
-            <p>{{ field.help_text }}</p>
-          {% endif %}
-        </fieldset>
-      {% endfor %}
-      <button type="submit">Create deck</button>
-    </form>
+    <div class="practice-layout">
+      <section aria-labelledby="decks-title">
+        <div class="section-head">
+          <h2 id="decks-title">Decks</h2>
+          {% if decks %}<p class="num">{{ decks|length }} deck{{ decks|length|pluralize }}</p>{% endif %}
+        </div>
 
-    <h2>Available decks</h2>
-    {% if decks %}
-      <ul>
-        {% for deck in decks %}
-          <li>
-            <a href="{% url 'practice:deck-detail' deck_id=deck.pk %}">{{ deck.title }}</a>
-            {% if deck.is_shared %}(shared){% endif %}
-            {% if deck.user_id == user.id %}(yours){% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p>No practice decks yet.</p>
-    {% endif %}
-  </section>
+        {% if decks %}
+          <ul class="deck-grid">
+            {% for deck in decks %}
+              {% with first_item=deck.items.first item_count=deck.items.count %}
+                <li>
+                  <article class="deck-card">
+                    <h3><a href="{% url 'practice:deck-detail' deck_id=deck.pk %}">{{ deck.title }}</a></h3>
+                    {% if first_item %}
+                      <p class="deck-card-preview" lang="zh">{{ first_item.prompt_text }}</p>
+                    {% else %}
+                      <p class="deck-card-preview muted">No prompts yet</p>
+                    {% endif %}
+                    <div class="deck-card-meta">
+                      <span class="num">{{ item_count }} prompt{{ item_count|pluralize }}</span>
+                      {% comment %} Every deck listed here is either yours or shared with everyone,
+                         so only "yours" is worth a label. {% endcomment %}
+                      {% if deck.user_id == user.id %}
+                        <span class="badge badge--ink">Yours</span>
+                        {% if deck.is_shared %}<span class="badge">Shared with others</span>{% endif %}
+                      {% endif %}
+                    </div>
+                  </article>
+                </li>
+              {% endwith %}
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-state">
+            <h3>No practice decks yet</h3>
+            <p>Create the first one: paste the sentences from your textbook lesson or class notes, one per line.</p>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="create-deck" id="create-deck" aria-labelledby="create-title">
+        <h2 id="create-title">Create deck</h2>
+        <p class="create-deck-sub">Pinyin is added automatically. Practice starts as soon as the deck is created.</p>
+        <form method="post" class="form" novalidate>
+          {% csrf_token %}
+          {% include "partials/form_fields.html" %}
+          <div class="button-row">
+            <button type="submit" class="btn btn--primary">
+              {% include "partials/icon.html" with name="plus" %}
+              Create deck
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
 {% endblock %}

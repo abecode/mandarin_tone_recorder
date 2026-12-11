@@ -1,44 +1,68 @@
 {% extends "base.html" %}
 
-{% block title %}Experiment participation{% endblock %}
+{% block title %}Take part in the study | Mandarin Tone Recorder{% endblock %}
+
+{% block body_class %}is-task{% endblock %}
 
 {% block content %}
-  <section class="study-flow">
-    <p class="step-label">Step 1 of 4</p>
-    <h1>Thank you for considering participation</h1>
+  <div class="container">
+    <section class="flow" aria-labelledby="consent-title">
+      {% include "partials/stepper.html" with current=1 label="Step 1 of 4 · Consent" %}
+      <h1 id="consent-title">Thank you for considering participation</h1>
+      <p class="flow-lede">
+        This experiment helps us understand how people learn Mandarin Chinese.
+        Participation is optional and takes approximately 20 minutes.
+      </p>
 
-    <p>
-      This experiment helps us understand how people learn Mandarin Chinese.
-      Participation is optional and takes approximately 20 minutes.
-    </p>
-    {% include "participants/_data_use_disclosure.html" %}
-    <p>
-      You may end the experiment at any time. Choosing not to participate, or
-      stopping after you begin, carries no penalty.
-    </p>
+      {% include "participants/_data_use_disclosure.html" %}
 
-    <form method="post" class="study-form">
-      {% csrf_token %}
-      {{ form.non_field_errors }}
-      <div class="participation-code-field">
-        <label for="{{ form.participation_code.id_for_label }}">{{ form.participation_code.label }}</label>
-        {{ form.participation_code.errors }}
-        {{ form.participation_code }}
-      </div>
-      <fieldset>
-        <legend>Consent</legend>
-        {{ form.consent.errors }}
-        <label class="checkbox-option">
-          {{ form.consent }}
-          <span>{{ form.consent.label }}</span>
-        </label>
-        {{ form.share_recordings_on_huggingface.errors }}
-        <label class="checkbox-option">
-          {{ form.share_recordings_on_huggingface }}
-          <span>{{ form.share_recordings_on_huggingface.label }}</span>
-        </label>
-      </fieldset>
-      <button type="submit">Next</button>
-    </form>
-  </section>
+      <p class="consent-stop">
+        You may end the experiment at any time. Choosing not to participate, or
+        stopping after you begin, carries no penalty.
+      </p>
+
+      <form method="post" class="form" novalidate>
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        <div class="field field--participation_code{% if form.participation_code.errors %} field--error{% endif %}">
+          <label for="{{ form.participation_code.id_for_label }}">{{ form.participation_code.label }}</label>
+          {{ form.participation_code }}
+          <p class="field-help">If your class or group gave you a code, enter it here. Otherwise leave it blank.</p>
+          {{ form.participation_code.errors }}
+        </div>
+
+        <fieldset>
+          <legend>Your consent</legend>
+          <div class="field{% if form.consent.errors %} field--error{% endif %}">
+            <label class="check-tile" for="{{ form.consent.id_for_label }}">
+              {{ form.consent }}
+              <span class="check-tile-text">
+                <span>{{ form.consent.label }}</span>
+                <span class="check-tile-note">Required to take part.</span>
+              </span>
+            </label>
+            {{ form.consent.errors }}
+          </div>
+          <div class="field{% if form.share_recordings_on_huggingface.errors %} field--error{% endif %}">
+            <label class="check-tile" for="{{ form.share_recordings_on_huggingface.id_for_label }}">
+              {{ form.share_recordings_on_huggingface }}
+              <span class="check-tile-text">
+                <span>{{ form.share_recordings_on_huggingface.label }}</span>
+                <span class="check-tile-note">Optional. Leave unticked to keep your recordings within the research group.</span>
+              </span>
+            </label>
+            {{ form.share_recordings_on_huggingface.errors }}
+          </div>
+        </fieldset>
+
+        <div class="button-row">
+          <button class="btn btn--primary btn--lg" type="submit">
+            Continue
+            {% include "partials/icon.html" with name="arrow-right" %}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
 {% endblock %}

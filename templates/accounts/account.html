@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Your account | Mandarin Tone Recorder{% endblock %}
+
+{% block content %}
+  <div class="container">
+    <div class="page-head">
+      <h1>Your account</h1>
+      <p>
+        Signed in as <strong>{{ user.username }}</strong>{% if user.email %} ({{ user.email }}){% endif %},
+        member since {{ user.date_joined|date:"F Y" }}.
+      </p>
+    </div>
+
+    <div class="account-layout">
+      <div class="settings">
+        <section class="setting-group" aria-labelledby="voice-title">
+          <h2 id="voice-title">Voice</h2>
+          <p class="setting-sub">
+            The voice behind every Listen button and the tone tiles. Voices come
+            from your browser and device, so this list is what this device
+            offers, best first.
+          </p>
+
+          <div class="voice-picker" data-voice-picker>
+            <p class="status-line" data-voice-status role="status" aria-live="polite">Looking for Mandarin voices…</p>
+            <div class="voice-list" data-voice-list role="radiogroup" aria-labelledby="voice-title"></div>
+            <details class="voice-more" data-voice-more hidden>
+              <summary data-voice-more-summary>Robotic voices</summary>
+              <div class="voice-list" data-voice-more-list role="radiogroup" aria-label="Robotic voices"></div>
+            </details>
+          </div>
+          <noscript><p class="notice">Choosing a voice needs JavaScript.</p></noscript>
+
+          <details class="disclosure voice-help" data-voice-help>
+            <summary>Voices that sound natural, and how to get them</summary>
+            <div class="disclosure-body">
+              <dl class="voice-guide">
+                <div>
+                  <dt>Microsoft Edge, on any computer</dt>
+                  <dd>
+                    <strong>Xiaoxiao, Yunxi, Xiaoyi, Yunjian, Yunyang</strong> (Mainland) and
+                    <strong>HsiaoChen, HsiaoYu, YunJhe</strong> (Taiwan). Neural voices, the
+                    most natural of all. Nothing to install: open this site in
+                    Edge. They need an internet connection.
+                  </dd>
+                </div>
+                <div>
+                  <dt>Mac, iPhone and iPad</dt>
+                  <dd>
+                    <strong>Lili, Yue, Lilian, Han</strong> (Mainland) and
+                    <strong>Meijia</strong> (Taiwan), in their “Premium” version. A
+                    free download: System Settings, Accessibility, Spoken Content
+                    (called Read &amp; Speak on newer versions), System voice,
+                    Manage Voices, Chinese. Quit and reopen your browser
+                    afterwards.
+                  </dd>
+                </div>
+                <div>
+                  <dt>Chrome, on a computer</dt>
+                  <dd>
+                    <strong lang="zh">Google 普通话</strong> (Mainland) and
+                    <strong lang="zh">Google 國語</strong> (Taiwan). Built in, and clearly
+                    better than a basic system voice. They need an internet
+                    connection.
+                  </dd>
+                </div>
+                <div>
+                  <dt>Android</dt>
+                  <dd>Google’s Mandarin voices are built in and used automatically.</dd>
+                </div>
+              </dl>
+              <p class="setting-note">
+                Online voices send the text of the sentence to Microsoft or
+                Google so it can be spoken. Nothing you record is sent to them.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section class="setting-group" aria-labelledby="reading-title">
+          <h2 id="reading-title">Reading</h2>
+          <div class="setting-row">
+            <div class="setting-text">
+              <h3 id="speed-label">Speaking speed</h3>
+              <p>Applies to Listen and to Listen slowly.</p>
+            </div>
+            <div class="segmented" role="group" aria-labelledby="speed-label" data-pref="mtr.speechSpeed" data-default="1">
+              <button type="button" data-value="0.85" aria-pressed="false">Slower</button>
+              <button type="button" data-value="1" aria-pressed="true">Normal</button>
+              <button type="button" data-value="1.15" aria-pressed="false">Faster</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <h3>Pinyin</h3>
+              <p>Tone marks, or tone numbers after each syllable.</p>
+            </div>
+            {% include "partials/pinyin_style_toggle.html" %}
+          </div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <h3 id="hanzi-label">Characters</h3>
+              <p>
+                Brush shows stroke shapes as textbooks do. Print matches most
+                screens and signs.
+                <span class="hanzi-sample" lang="zh-Hans" aria-hidden="true">学习汉语</span>
+              </p>
+            </div>
+            <div class="segmented" role="group" aria-labelledby="hanzi-label" data-pref="mtr.hanziStyle" data-default="kai">
+              <button type="button" data-value="kai" aria-pressed="true">Brush</button>
+              <button type="button" data-value="sans" aria-pressed="false">Print</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="setting-group" aria-labelledby="appearance-title">
+          <h2 id="appearance-title">Appearance</h2>
+          <div class="setting-row">
+            <div class="setting-text">
+              <h3 id="theme-label">Theme</h3>
+              <p>Match your device, or always use one.</p>
+            </div>
+            <div class="segmented" role="group" aria-labelledby="theme-label" data-pref="mtr.theme" data-default="system">
+              <button type="button" data-value="system" aria-pressed="true">Device</button>
+              <button type="button" data-value="light" aria-pressed="false">Light</button>
+              <button type="button" data-value="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </section>
+
+        <p class="setting-note">
+          Settings are saved in this browser, so each device keeps its own.
+        </p>
+      </div>
+
+      <aside class="account-stats" aria-labelledby="stats-title">
+        <h2 id="stats-title">Your practice</h2>
+
+        {% if stats.has_practice %}
+          <dl class="stat-list">
+            <div>
+              <dt>Sentences read</dt>
+              <dd class="num">{{ stats.sentences_read }}</dd>
+              <dd class="stat-note">{{ stats.sentences_without_hints }} without looking up pinyin</dd>
+            </div>
+            <div>
+              <dt>Time reading</dt>
+              <dd class="num">{{ stats.reading_time }}</dd>
+            </div>
+            <div>
+              <dt>Sessions finished</dt>
+              <dd class="num">{{ stats.sessions_completed }}</dd>
+              <dd class="stat-note">of {{ stats.sessions_started }} started</dd>
+            </div>
+            <div>
+              <dt>Pinyin look-ups</dt>
+              <dd class="num">{{ stats.character_lookups|add:stats.sentence_reveals }}</dd>
+              <dd class="stat-note">{{ stats.character_lookups }} character{{ stats.character_lookups|pluralize }}, {{ stats.sentence_reveals }} whole sentence{{ stats.sentence_reveals|pluralize }}</dd>
+            </div>
+          </dl>
+          {% if stats.last_practiced_at %}
+            <p class="stat-last">Last practiced on {{ stats.last_practiced_at|date:"j F Y" }}.</p>
+          {% endif %}
+
+          {% if stats.top_characters %}
+            <section class="stat-section" aria-labelledby="lookups-title">
+              <h3 id="lookups-title">Characters you look up most</h3>
+              <ul class="lookup-list">
+                {% for row in stats.top_characters %}
+                  <li>
+                    <span class="lookup-hanzi" lang="zh">{{ row.character }}</span>
+                    <span class="pinyin" data-pinyin-render>{{ row.pinyin }}</span>
+                    <span class="lookup-count num" title="Looked up {{ row.lookups }} time{{ row.lookups|pluralize }}">{{ row.lookups }}×</span>
+                  </li>
+                {% endfor %}
+              </ul>
+            </section>
+          {% endif %}
+
+          <section class="stat-section" aria-labelledby="recent-title">
+            <h3 id="recent-title">Recent sessions</h3>
+            <ul class="session-list">
+              {% for session in stats.recent_sessions %}
+                <li>
+                  <a href="{% url 'practice:deck-detail' deck_id=session.deck_id %}">{{ session.deck.title }}</a>
+                  <span class="session-meta">
+                    {{ session.started_at|date:"j M Y" }},
+                    {{ session.sentences_read }} sentence{{ session.sentences_read|pluralize }} read{% if not session.finished_at %},
+                      <a href="{% url 'practice:session' session_id=session.pk %}">continue</a>{% endif %}
+                  </span>
+                </li>
+              {% endfor %}
+            </ul>
+          </section>
+        {% else %}
+          <div class="empty-state">
+            <p>
+              Nothing here yet. After your first practice session this shows how
+              many sentences you have read, how long you practiced and which
+              characters you look up most.
+            </p>
+            <a class="btn" href="{% url 'practice:landing' %}">Open practice decks</a>
+          </div>
+        {% endif %}
+
+        {% if stats.decks_created or stats.study_recordings %}
+          <ul class="stat-extra">
+            {% if stats.decks_created %}
+              <li>You have created {{ stats.decks_created }} deck{{ stats.decks_created|pluralize }}.</li>
+            {% endif %}
+            {% if stats.study_recordings %}
+              <li>You have recorded {{ stats.study_recordings }} syllable{{ stats.study_recordings|pluralize }} for the study while signed in.</li>
+            {% endif %}
+          </ul>
+        {% endif %}
+      </aside>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/account.js' %}?v=ui4" defer></script>
+{% endblock %}

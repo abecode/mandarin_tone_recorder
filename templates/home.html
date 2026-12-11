@@ -1,33 +1,122 @@
 {% extends "base.html" %}
 
 {% block content %}
-  <section class="home-hero">
-    <div>
-      <h1>Mandarin Pronunciation Study</h1>
-      <p class="home-lede">
-        Record yourself reading Pinyin syllables for a language technology
-        experiment. If you would like to record without specifying any contact
-        information, click on the "Participate" button. If you are
-        interested in using the technology developed from your data to improve
-        your Mandarin pronunciation, please log in or sign up.
-      </p>
-      {% include "participants/_data_use_disclosure.html" %}
-    </div>
-    <div class="home-primary-actions">
-      <a class="primary-action" href="{% url 'participants:consent' %}{% if participation_code %}?code={{ participation_code|urlencode }}{% endif %}">
-        Participate in Experiment
-      </a>
-    </div>
-  </section>
+  <div class="container">
+    <section class="home-hero" aria-labelledby="home-title">
+      <div class="home-intro">
+        <h1 id="home-title">Mandarin Pronunciation Study</h1>
+        <p class="home-lede">
+          Read Mandarin syllables aloud for a speech-technology research
+          project, or practice reading Chinese sentences with tone-colored
+          pinyin hints.
+        </p>
+      </div>
 
-  <section class="home-paths" aria-label="Application paths">
-    <div class="home-path">
-      <h2>Practice reading</h2>
-      <p>
-        Practice decks let you read Chinese prompts aloud, reveal pinyin hints,
-        and build history that can later support adaptive practice.
-      </p>
-      <a href="{% url 'practice:landing' %}">Open practice decks</a>
+      <section class="playground" aria-labelledby="tones-title" data-prime-contours>
+        <div class="playground-head">
+          <h2 id="tones-title">Four tones, one syllable</h2>
+          <p data-needs-voice hidden>Tap to hear each one</p>
+          <p data-no-voice hidden>Tap to see each shape</p>
+        </div>
+        <div class="tone-grid">
+          <button type="button" class="tone-tile tone-1" data-tone-demo data-speak="妈" data-rate="0.75" aria-label="mā, first tone, high and level. 妈, mother.">
+            <span class="tone-tile-syllable" lang="zh-Latn-pinyin">mā</span>
+            {% include "partials/contour.html" with tone=1 %}
+            <span class="tone-tile-word"><span class="tone-tile-hanzi" lang="zh-Hans">妈</span> <span class="tone-tile-gloss">mother</span></span>
+            <span class="tone-tile-name">Tone 1 <span class="tone-tile-shape">high and level</span></span>
+          </button>
+          <button type="button" class="tone-tile tone-2" data-tone-demo data-speak="麻" data-rate="0.75" aria-label="má, second tone, rising. 麻, hemp.">
+            <span class="tone-tile-syllable" lang="zh-Latn-pinyin">má</span>
+            {% include "partials/contour.html" with tone=2 %}
+            <span class="tone-tile-word"><span class="tone-tile-hanzi" lang="zh-Hans">麻</span> <span class="tone-tile-gloss">hemp</span></span>
+            <span class="tone-tile-name">Tone 2 <span class="tone-tile-shape">rising</span></span>
+          </button>
+          <button type="button" class="tone-tile tone-3" data-tone-demo data-speak="马" data-rate="0.75" aria-label="mǎ, third tone, low falling. 马, horse.">
+            <span class="tone-tile-syllable" lang="zh-Latn-pinyin">mǎ</span>
+            {% include "partials/contour.html" with tone=3 %}
+            <span class="tone-tile-word"><span class="tone-tile-hanzi" lang="zh-Hans">马</span> <span class="tone-tile-gloss">horse</span></span>
+            <span class="tone-tile-name">Tone 3 <span class="tone-tile-shape">low falling</span></span>
+          </button>
+          <button type="button" class="tone-tile tone-4" data-tone-demo data-speak="骂" data-rate="0.75" aria-label="mà, fourth tone, falling. 骂, to scold.">
+            <span class="tone-tile-syllable" lang="zh-Latn-pinyin">mà</span>
+            {% include "partials/contour.html" with tone=4 %}
+            <span class="tone-tile-word"><span class="tone-tile-hanzi" lang="zh-Hans">骂</span> <span class="tone-tile-gloss">to scold</span></span>
+            <span class="tone-tile-name">Tone 4 <span class="tone-tile-shape">falling</span></span>
+          </button>
+        </div>
+      </section>
+    </section>
+
+    <div class="paths">
+      <article class="card path-card">
+        <h2>Record syllables for the study</h2>
+        <p>
+          You see one pinyin syllable at a time and read it aloud. Your
+          recordings help build speech recognition models for Mandarin
+          learners.
+        </p>
+        <ul class="path-facts">
+          <li>{% include "partials/icon.html" with name="check" %}About 20 minutes</li>
+          <li>{% include "partials/icon.html" with name="check" %}No account needed</li>
+          <li>{% include "partials/icon.html" with name="check" %}Stop at any time</li>
+        </ul>
+        <a class="btn btn--primary btn--lg" href="{% url 'participants:consent' %}{% if participation_code %}?code={{ participation_code|urlencode }}{% endif %}">
+          Take part in the study
+        </a>
+      </article>
+
+      <article class="path-card path-card--quiet">
+        <h2>Practice reading sentences</h2>
+        <p>
+          Read Chinese sentences aloud, reveal pinyin one character at a
+          time, listen to the sentence and record yourself to compare.
+        </p>
+        <p class="path-meta">Practice needs a free account.</p>
+        <a class="btn btn--lg" href="{% url 'practice:landing' %}">
+          Open practice decks
+        </a>
+      </article>
     </div>
-  </section>
+
+    <section class="home-section" aria-labelledby="how-title">
+      <h2 id="how-title">How a study session works</h2>
+      <ol class="how-steps">
+        <li>
+          <h3>Consent and a few short questions</h3>
+          <p>Tell us your language background so your recordings are grouped correctly.</p>
+        </li>
+        <li>
+          <h3>One syllable per screen</h3>
+          <p>Read it aloud, then press Next. Misspoke? Press Redo and say it again.</p>
+        </li>
+        <li>
+          <h3>Twenty minutes, then your choice</h3>
+          <p>When the session target is reached you can finish or keep recording.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="home-section" id="data-use" aria-labelledby="data-title">
+      <div class="home-section-head">
+        <h2 id="data-title">How your recordings are used</h2>
+        <p>You choose how widely your recordings are shared when you give consent.</p>
+      </div>
+      <div class="sharing-options">
+        <div class="sharing-option">
+          <h3>Research group only</h3>
+          <p>Recordings stay with researchers at the University of St. Thomas and immediate collaborators.</p>
+        </div>
+        <div class="sharing-option">
+          <h3>Gated research dataset</h3>
+          <p>Recordings are also shared through a gated, non-public repository with researchers, for educational purposes only.</p>
+        </div>
+      </div>
+      <details class="disclosure">
+        <summary>Read the full data-use statement</summary>
+        <div class="disclosure-body">
+          {% include "participants/_data_use_disclosure.html" %}
+        </div>
+      </details>
+    </section>
+  </div>
 {% endblock %}

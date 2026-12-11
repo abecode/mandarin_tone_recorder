@@ -1,12 +1,18 @@
 {% extends "base.html" %}
 
-{% block title %}Recording session{% endblock %}
+{% block title %}Recording session | Mandarin Tone Recorder{% endblock %}
+
+{% block body_class %}is-task{% endblock %}
 
 {% block content %}
-  <section class="study-flow">
-    <p class="step-label">{{ session.get_status_display }}</p>
-    <h1>Recording session {{ session.get_status_display|lower }}</h1>
-    <p>This recording session is no longer active.</p>
-    <a class="primary-action" href="{% url 'home' %}">Return home</a>
-  </section>
+  <div class="container">
+    <section class="flow" aria-labelledby="complete-title">
+      {% include "partials/stepper.html" with label=session.get_status_display %}
+      <h1 id="complete-title">Recording session {{ session.get_status_display|lower }}</h1>
+      <p class="flow-lede">This recording session is no longer active. Recordings you completed are saved.</p>
+      <div class="button-row">
+        <a class="btn btn--primary" href="{% url 'home' %}">Return home</a>
+      </div>
+    </section>
+  </div>
 {% endblock %}

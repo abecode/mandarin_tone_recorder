@@ -1,37 +1,65 @@
 {% extends "base.html" %}
 
-{% block title %}{{ deck.title }}{% endblock %}
+{% block title %}{{ deck.title }} | Practice{% endblock %}
 
 {% block content %}
-  <section class="workspace">
-    <p class="step-label">Practice deck</p>
-    <h1>{{ deck.title }}</h1>
+  <div class="container">
+    <div class="deck-layout">
+      <header class="deck-head">
+        <a class="back-link" href="{% url 'practice:landing' %}">
+          {% include "partials/icon.html" with name="arrow-left" %}
+          All decks
+        </a>
+        <h1>{{ deck.title }}</h1>
+        <div class="deck-card-meta">
+          {% with item_count=deck.items.count %}
+            <span class="num">{{ item_count }} prompt{{ item_count|pluralize }}</span>
+          {% endwith %}
+          {% if deck.user_id == user.id %}
+            <span class="badge badge--ink">Yours</span>
+            {% if deck.is_shared %}<span class="badge">Shared with others</span>{% endif %}
+          {% endif %}
+        </div>
+        <form method="post" action="{% url 'practice:start-deck' deck_id=deck.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn--primary btn--lg">
+            Start practice
+          </button>
+        </form>
+        <p class="deck-head-note">
+          Each sentence appears without pinyin first. You reveal a character,
+          or the whole sentence, only when you need it.
+        </p>
+      </header>
 
-    <p>
-      {{ deck.items.count }} prompt{{ deck.items.count|pluralize }}
-      {% if deck.is_shared %}(shared){% endif %}
-      {% if deck.user_id == user.id %}(yours){% endif %}
-    </p>
-
-    <form
-      method="post"
-      action="{% url 'practice:start-deck' deck_id=deck.pk %}"
-      class="start-experiment-form"
-    >
-      {% csrf_token %}
-      <button type="submit">Start practice</button>
-    </form>
-
-    <h2>Prompts</h2>
-    <ol class="practice-item-list">
-      {% for item in deck.items.all %}
-        <li>
-          <p lang="zh-Hans">{{ item.prompt_text }}</p>
-          <p>{{ item.pinyin_text }}</p>
-        </li>
-      {% endfor %}
-    </ol>
-
-    <p><a href="{% url 'practice:landing' %}">Back to practice</a></p>
-  </section>
+      <section class="deck-prompts" aria-labelledby="prompts-title">
+        <div class="section-head">
+          <h2 id="prompts-title">Prompts</h2>
+          <div class="deck-prompt-tools">
+            {% comment %} Pinyin stays hidden until asked for, so the list does not give
+               the answers away before practice. Pure CSS: see .deck-prompts. {% endcomment %}
+            <label class="switch">
+              <input type="checkbox" class="pinyin-switch">
+              Show pinyin
+            </label>
+            {% include "partials/pinyin_style_toggle.html" %}
+          </div>
+        </div>
+        <ol class="prompt-list">
+          {% for item in deck.items.all %}
+            <li class="prompt-row">
+              <span class="prompt-row-num" aria-hidden="true">{{ forloop.counter }}</span>
+              <div class="prompt-row-text">
+                <p class="prompt-row-hanzi" lang="zh-Hans">{{ item.prompt_text }}</p>
+                <p class="pinyin" data-pinyin-render>{{ item.pinyin_text }}</p>
+              </div>
+              <button type="button" class="icon-btn" data-speak="{{ item.prompt_text }}" data-needs-voice hidden aria-label="Listen to prompt {{ forloop.counter }}">
+                {% include "partials/icon.html" with name="speaker" %}
+              </button>
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    </div>
+  </div>
 {% endblock %}

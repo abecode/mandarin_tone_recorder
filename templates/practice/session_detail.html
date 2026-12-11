@@ -1,102 +1,195 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Practice session{% endblock %}
+{% block title %}{{ session.deck.title }} | Practice{% endblock %}
+{% block body_class %}is-task is-focus-mode{% endblock %}
+{% block brand %}
+  <span class="brand">
+    {% include "partials/brand_mark.html" %}
+    <span class="brand-name">Mandarin Tone Recorder</span>
+  </span>
+{% endblock %}
+{% block header_nav %}{% endblock %}
+{% block footer %}{% endblock %}
 
 {% block content %}
-  <section
-    class="practice-session"
-    data-practice-session
-    {% if current_attempt %}
-      data-attempt-started-at="{{ current_attempt.started_at|date:'c' }}"
-      data-sentence-pinyin-url="{% url 'practice:sentence-pinyin-hint' session_id=session.pk %}"
-      data-character-pinyin-url="{% url 'practice:character-pinyin-hint' session_id=session.pk %}"
-    {% endif %}
-  >
-    {% if current_item and current_attempt %}
-      <div class="practice-header">
-        <div>
-          <p class="step-label">Practice session</p>
-          <h1>{{ session.deck.title }}</h1>
-          <a href="{% url 'practice:landing' %}">Back to practice</a>
-        </div>
-        <p class="practice-progress">
-          Prompt {{ current_item.sort_order }} of {{ session.deck.items.count }}
-        </p>
-      </div>
-
-      <div class="practice-recorder" aria-live="polite">
-        <span class="recording-dot" aria-hidden="true"></span>
-        <span>Recording</span>
-        <span class="practice-timer" data-practice-timer>00:00</span>
-      </div>
-
-      <div
-        class="practice-prompt"
-        lang="zh-Hans"
-        aria-label="{{ current_item.prompt_text }}"
-        data-character-prompt
-        data-action="show-character-pinyin"
-      >{{ current_item.prompt_text }}</div>
-      <p
-        class="practice-pinyin"
-        data-full-pinyin="{{ current_item.pinyin_text }}"
-        data-sentence-pinyin
-      >
-        {% if sentence_pinyin_revealed %}
-          {{ current_item.pinyin_text }}
-        {% else %}
-          {% for hint in character_hints %}
-            {% if hint.is_hintable %}
-              <span
-                class="practice-pinyin-slot{% if hint.is_revealed %} is-revealed{% endif %}"
-                data-character-pinyin-slot="{{ hint.index }}"
-                data-character-pinyin="{{ hint.pinyin }}"
-              >
-                {% if hint.is_revealed %}{{ hint.pinyin }}{% else %}＿{% endif %}
+  <div class="container">
+    <section
+      class="ps"
+      data-practice-session
+      {% if current_attempt %}
+        data-attempt-started-at="{{ current_attempt.started_at|date:'c' }}"
+        data-sentence-pinyin-url="{% url 'practice:sentence-pinyin-hint' session_id=session.pk %}"
+        data-character-pinyin-url="{% url 'practice:character-pinyin-hint' session_id=session.pk %}"
+      {% endif %}
+    >
+      {% if current_item and current_attempt %}
+        {% with total=session.deck.items.count %}
+          <header class="ps-top">
+            <div class="ps-top-row">
+              <a class="back-link" href="{% url 'practice:landing' %}">
+                {% include "partials/icon.html" with name="arrow-left" %}
+                Back to practice
+              </a>
+              {% include "partials/pinyin_style_toggle.html" %}
+            </div>
+            <h1 class="ps-title" title="{{ session.deck.title }}">{{ session.deck.title }}</h1>
+            <div class="ps-progress-row">
+              <span>Prompt {{ current_item.sort_order }} of {{ total }}</span>
+              <span class="rec-clock" title="Time on this prompt">
+                {% include "partials/icon.html" with name="clock" %}
+                <span class="visually-hidden">Time on this prompt</span>
+                <span data-practice-timer>00:00</span>
               </span>
+            </div>
+            {% if total <= 40 %}
+              <div class="ps-steps" aria-hidden="true">{% for item in session.deck.items.all %}<span{% if item.sort_order < current_item.sort_order %} class="is-done"{% elif item.sort_order == current_item.sort_order %} class="is-current"{% endif %}></span>{% endfor %}</div>
             {% else %}
-              <span class="practice-pinyin-punctuation">{{ hint.character }}</span>
+              <div class="meter-track" aria-hidden="true"><span class="meter-fill" style="transform: none; width: {% widthratio current_item.sort_order total 100 %}%"></span></div>
             {% endif %}
-          {% endfor %}
-        {% endif %}
-      </p>
+          </header>
 
-      <div class="practice-actions">
-        <button
-          type="button"
-          class="button-secondary"
-          data-action="show-pinyin"
-          {% if sentence_pinyin_revealed %}disabled{% endif %}
-        >
-          {% if sentence_pinyin_revealed %}
-            Sentence pinyin shown
-          {% else %}
-            Show sentence pinyin
-          {% endif %}
-        </button>
-        <form
-          method="post"
-          action="{% url 'practice:complete-current-attempt' session_id=session.pk %}"
-          data-next-form
-        >
-          {% csrf_token %}
-          <input type="hidden" name="response_time_ms" data-response-time-ms>
-          <button type="submit" class="button-accept">Next</button>
-        </form>
-      </div>
-      <p class="recorder-status" data-practice-status role="status"></p>
-    {% else %}
-      <div class="practice-header">
-        <div>
-          <p class="step-label">Practice complete</p>
-          <h1>{{ session.deck.title }}</h1>
+          <div class="ps-stage">
+            <p class="ps-instruction">Read the sentence aloud. Tap any character to see its pinyin.</p>
+
+            <div
+              class="sentence"
+              id="practice-sentence"
+              lang="zh-Hans"
+              role="group"
+              aria-label="{{ current_item.prompt_text }}"
+              data-character-prompt
+              data-action="show-character-pinyin"
+              data-speak-text="{{ current_item.prompt_text }}"
+            >{% for hint in character_hints %}{% if hint.is_hintable %}<span class="char"><span class="practice-pinyin-slot{% if hint.is_revealed %} is-revealed{% endif %}" data-character-pinyin-slot="{{ hint.index }}" data-character-pinyin="{{ hint.pinyin }}" aria-hidden="true">{% if hint.is_revealed %}{{ hint.pinyin }}{% endif %}</span><button type="button" class="char-glyph" data-character-index="{{ hint.index }}" aria-label="{{ hint.character }}{% if hint.is_revealed %}, {{ hint.pinyin }}{% else %}: show pinyin{% endif %}">{{ hint.character }}</button></span>{% else %}<span class="char"><span class="practice-pinyin-slot practice-pinyin-slot--spacer" aria-hidden="true"></span><span class="char-glyph" aria-hidden="true">{{ hint.character }}</span></span>{% endif %}{% endfor %}</div>
+
+            <p
+              class="sentence-pinyin pinyin"
+              data-sentence-pinyin
+              data-full-pinyin="{{ current_item.pinyin_text }}"
+              aria-live="polite"
+              {% if sentence_pinyin_revealed %}data-pinyin-render{% endif %}
+            >{% if sentence_pinyin_revealed %}{{ current_item.pinyin_text }}{% endif %}</p>
+
+            <div class="ps-tools" data-self-record>
+              <button
+                type="button"
+                class="btn btn--sm"
+                data-action="show-pinyin"
+                {% if sentence_pinyin_revealed %}disabled{% endif %}
+              >
+                {% include "partials/icon.html" with name="eye" %}
+                <span data-show-pinyin-label>{% if sentence_pinyin_revealed %}Sentence pinyin shown{% else %}Show sentence pinyin{% endif %}</span>
+                <kbd class="kbd kbd-hint" aria-hidden="true">P</kbd>
+              </button>
+              <button type="button" class="btn btn--sm" data-speak-from="#practice-sentence" data-rate="0.9" data-needs-voice hidden>
+                {% include "partials/icon.html" with name="speaker" %}
+                Listen
+                <kbd class="kbd kbd-hint" aria-hidden="true">L</kbd>
+              </button>
+              <button type="button" class="btn btn--sm" data-speak-from="#practice-sentence" data-rate="0.55" data-needs-voice hidden>
+                Listen slowly
+              </button>
+              <button type="button" class="btn btn--sm" data-action="self-record">
+                {% include "partials/icon.html" with name="mic" %}
+                <span data-self-record-label>Record yourself</span>
+                <kbd class="kbd kbd-hint" aria-hidden="true">R</kbd>
+              </button>
+              <span class="rec-pill" data-self-recording hidden>
+                <span class="rec-dot" aria-hidden="true"></span>
+                Recording
+                <span class="num" data-self-time>0:00</span>
+              </span>
+              <button type="button" class="btn btn--sm" data-action="self-play" hidden>
+                {% include "partials/icon.html" with name="play" %}
+                Play back
+              </button>
+            </div>
+            <p class="ps-self-note">Your own recording stays in this browser and is never uploaded.</p>
+            <p class="status-line" data-practice-status role="status" aria-live="polite"></p>
+          </div>
+
+          {% comment %} The one action used on every prompt: pinned to the bottom edge on
+             phones, centred under the sentence on larger screens. {% endcomment %}
+          <div class="ps-footer">
+            <form
+              method="post"
+              action="{% url 'practice:complete-current-attempt' session_id=session.pk %}"
+              data-next-form
+            >
+              {% csrf_token %}
+              <input type="hidden" name="response_time_ms" data-response-time-ms>
+              <button type="submit" class="btn btn--primary btn--lg">
+                {% if current_item.sort_order >= total %}Finish{% else %}Next{% endif %}
+                <kbd class="kbd kbd-hint" aria-hidden="true">↵</kbd>
+              </button>
+            </form>
+          </div>
+        {% endwith %}
+      {% else %}
+        <div class="ps-done" data-prime-contours>
+          <div class="rec-celebrate" aria-hidden="true">
+            <span class="tone-1">{% include "partials/contour.html" with tone=1 %}</span>
+            <span class="tone-2">{% include "partials/contour.html" with tone=2 %}</span>
+            <span class="tone-3">{% include "partials/contour.html" with tone=3 %}</span>
+            <span class="tone-4">{% include "partials/contour.html" with tone=4 %}</span>
+          </div>
+          <h1>Practice complete</h1>
+          <p class="ps-done-lede">You have finished this practice session.</p>
+
+          <dl class="ps-summary">
+            <div>
+              <dt>Deck</dt>
+              <dd>{{ session.deck.title }}</dd>
+            </div>
+            <div>
+              <dt>Sentences read</dt>
+              <dd class="num">{{ session.attempts.count }}</dd>
+            </div>
+            {% if session.finished_at %}
+              {% with duration=session.started_at|timesince:session.finished_at %}
+                <div>
+                  <dt>Time</dt>
+                  <dd class="num">{% if duration|first == "0" %}Under a minute{% else %}{{ duration }}{% endif %}</dd>
+                </div>
+              {% endwith %}
+            {% endif %}
+          </dl>
+
+          <div class="button-row">
+            <form method="post" action="{% url 'practice:start-deck' deck_id=session.deck.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--primary btn--lg">
+                {% include "partials/icon.html" with name="redo" %}
+                Practice this deck again
+              </button>
+            </form>
+            <a class="btn btn--lg" href="{% url 'practice:landing' %}">Choose another deck</a>
+          </div>
+
+          {% comment %} Sentences where pinyin was looked up. The list is empty when there
+             were none, and CSS swaps in the "no hints" line. {% endcomment %}
+          <section class="ps-review" aria-labelledby="review-title">
+            <h2 id="review-title">Worth another look</h2>
+            <p class="ps-review-some">You looked up pinyin in these sentences.</p>
+            <p class="ps-review-none">You read every sentence without looking up pinyin.</p>
+            <ol class="prompt-list">{% for attempt in session.attempts.all %}{% if attempt.hint_events.all %}
+              <li class="prompt-row">
+                <span class="prompt-row-num" aria-hidden="true">{{ attempt.item.sort_order }}</span>
+                <div class="prompt-row-text">
+                  <p class="prompt-row-hanzi" lang="zh-Hans">{{ attempt.item.prompt_text }}</p>
+                  <p class="pinyin" data-pinyin-render>{{ attempt.item.pinyin_text }}</p>
+                </div>
+                <button type="button" class="icon-btn" data-speak="{{ attempt.item.prompt_text }}" data-needs-voice hidden aria-label="Listen to sentence {{ attempt.item.sort_order }}">
+                  {% include "partials/icon.html" with name="speaker" %}
+                </button>
+              </li>
+            {% endif %}{% endfor %}</ol>
+          </section>
         </div>
-      </div>
-      <p>You have finished this practice session.</p>
-      <a class="primary-action" href="{% url 'practice:landing' %}">Return to practice</a>
-    {% endif %}
-  </section>
+      {% endif %}
+    </section>
+  </div>
 
-  <script src="{% static 'js/practice_session.js' %}" defer></script>
+  <script src="{% static 'js/practice_session.js' %}?v=ui3" defer></script>
 {% endblock %}

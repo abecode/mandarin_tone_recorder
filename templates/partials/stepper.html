@@ -1,0 +1,6 @@
+<div class="stepper">
+  {% if current %}
+    <div class="stepper-track" aria-hidden="true">{% for _ in "1234" %}<span{% if forloop.counter <= current %} class="is-done"{% endif %}></span>{% endfor %}</div>
+  {% endif %}
+  <p class="stepper-label">{{ label }}</p>
+</div>

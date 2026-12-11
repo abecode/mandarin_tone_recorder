@@ -1,0 +1,30 @@
+{% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{% for field in form.visible_fields %}
+  {% if field.widget_type == "radioselect" or field.widget_type == "checkboxselectmultiple" %}
+    <fieldset class="field field--{{ field.name }}{% if field.errors %} field--error{% endif %}">
+      <legend>{{ field.label }}</legend>
+      <div class="choice-list">{{ field }}</div>
+      {% if field.help_text %}<p class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</p>{% endif %}
+      {{ field.errors }}
+    </fieldset>
+  {% elif field.widget_type == "checkbox" %}
+    <div class="field field--{{ field.name }}{% if field.errors %} field--error{% endif %}">
+      <label class="check-tile" for="{{ field.id_for_label }}">
+        {{ field }}
+        <span class="check-tile-text">
+          <span>{{ field.label }}</span>
+          {% if field.help_text %}<span class="check-tile-note" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</span>{% endif %}
+        </span>
+      </label>
+      {{ field.errors }}
+    </div>
+  {% else %}
+    <div class="field field--{{ field.name }}{% if field.errors %} field--error{% endif %}">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required and field.name != "other_language_name" %} <span class="field-optional">(optional)</span>{% endif %}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+      {{ field.errors }}
+    </div>
+  {% endif %}
+{% endfor %}

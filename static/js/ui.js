@@ -172,7 +172,7 @@
   const CONTOURS = {
     1: "M6 6H42",
     2: "M6 20C20 19 32 14 42 6",
-    3: "M6 27C14 34 22 36 28 33S38 20 42 13",
+    3: "M6 23C16 28 28 33 42 34",
     4: "M6 6C18 10 32 22 42 34",
     5: "M21 27H27",
   };
@@ -180,7 +180,7 @@
   MTR.TONE_NAMES = {
     1: "high and level",
     2: "rising",
-    3: "dipping",
+    3: "low falling",
     4: "falling",
     5: "neutral",
   };
